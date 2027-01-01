@@ -1,0 +1,185 @@
+# Personal fresh-install stack. Only browser UIs are published, on loopback.
+# Use the install scripts; legacy Compose overlays are not part of this stack.
+services:
+  db:
+    image: pgvector/pgvector:0.8.1-pg18
+    command:
+    - postgres
+    - -c
+    - max_connections=150
+    environment:
+      POSTGRES_USER: hire
+      POSTGRES_PASSWORD: ${FHP_DB_PASSWORD:?Run the installer first}
+      POSTGRES_DB: hire
+    volumes:
+    - pgdata:/var/lib/postgresql
+    - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - pg_isready -h 127.0.0.1 -U hire -d hire
+      interval: 5s
+      timeout: 5s
+      retries: 90
+    platform: ${FHP_PLATFORM:?Run the installer first}
+    restart: unless-stopped
+  meilisearch:
+    image: getmeili/meilisearch:v1.49.0
+    environment:
+      MEILI_MASTER_KEY: ${FHP_MEILI_KEY:?Run the installer first}
+      MEILI_ENV: production
+      MEILI_NO_ANALYTICS: 'true'
+    volumes:
+    - meilisearch_data:/meili_data
+    platform: ${FHP_PLATFORM:?Run the installer first}
+    restart: unless-stopped
+  redis:
+    image: redis:8.2.1-alpine
+    healthcheck:
+      test:
+      - CMD
+      - redis-cli
+      - ping
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    platform: ${FHP_PLATFORM:?Run the installer first}
+    restart: unless-stopped
+  s3:
+    image: adobe/s3mock:5.2.3
+    environment:
+      AWS_REGION: us-east-1
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /s3mockroot
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: 'true'
+    platform: ${FHP_PLATFORM:?Run the installer first}
+    restart: unless-stopped
+    volumes:
+    - resume_data:/s3mockroot
+  s3-init:
+    image: curlimages/curl:8.23.0
+    depends_on:
+    - s3
+    entrypoint:
+    - /bin/sh
+    - -c
+    - >-
+      attempt=0; until curl --max-time 10 -sfI -o /dev/null http://s3:9090/hire-resumes ||
+      curl --max-time 10 -sf -o /dev/null -X PUT http://s3:9090/hire-resumes;
+      do attempt=$$((attempt + 1)); [ "$$attempt" -lt 120 ] || exit 1; sleep 1; done; exit 0;
+    platform: ${FHP_PLATFORM:?Run the installer first}
+    restart: 'no'
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.portable
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      s3-init:
+        condition: service_completed_successfully
+      setup:
+        condition: service_completed_successfully
+    environment:
+      PORT: '8080'
+      DATABASE_URL: postgres://hire:${FHP_DB_PASSWORD:?Run the installer first}@db:5432/hire?sslmode=disable
+      S3_ENDPOINT: http://s3:9090
+      S3_BUCKET: hire-resumes
+      S3_ACCESS_KEY: s3mock
+      S3_SECRET_KEY: s3mock
+      S3_REGION: us-east-1
+      AWS_REGION: us-east-1
+      LLM_BASE_URL: ${FHP_LLM_BASE_URL:-}
+      LLM_API_KEY: ${FHP_LLM_API_KEY:-}
+      LLM_MODEL: ${FHP_LLM_MODEL:-}
+      ASSISTANT_MODEL: ${FHP_ASSISTANT_MODEL:-}
+      JWT_SECRET: ${FHP_JWT_SECRET:?Run the installer first}
+      FRONTEND_ORIGIN: http://localhost:${FHP_WEB_PORT:?Run the installer first}
+      MEILI_URL: http://meilisearch:7700
+      MEILI_MASTER_KEY: ${FHP_MEILI_KEY:?Run the installer first}
+      REDIS_URL: redis://redis:6379/0
+    platform: ${FHP_PLATFORM:?Run the installer first}
+    restart: unless-stopped
+    image: freehire-personal-portable:rc2
+    healthcheck:
+      test:
+      - CMD
+      - python3
+      - -c
+      - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=5).close()
+      interval: 5s
+      timeout: 8s
+      retries: 60
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+      args:
+        ORIGIN: http://localhost:${FHP_WEB_PORT:?Run the installer first}
+    environment:
+      API_INTERNAL_URL: http://app:8080
+    depends_on:
+      app:
+        condition: service_healthy
+    platform: ${FHP_PLATFORM:?Run the installer first}
+    restart: unless-stopped
+    image: freehire-personal-web-portable:rc2
+    ports:
+    - 127.0.0.1:${FHP_WEB_PORT:?Run the installer first}:8080
+  setup:
+    image: freehire-personal-portable:rc2
+    platform: ${FHP_PLATFORM:?Run the installer first}
+    pull_policy: never
+    entrypoint:
+    - python3
+    - -u
+    - /app/portable-setup.py
+    restart: 'no'
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      meilisearch:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgres://hire:${FHP_DB_PASSWORD:?Run the installer first}@db:5432/hire?sslmode=disable
+      JWT_SECRET: ${FHP_JWT_SECRET:?Run the installer first}
+      MEILI_MASTER_KEY: ${FHP_MEILI_KEY:?Run the installer first}
+      MEILI_URL: http://meilisearch:7700
+      REDIS_URL: redis://redis:6379/0
+      FRONTEND_ORIGIN: http://localhost:${FHP_WEB_PORT:?Run the installer first}
+    volumes:
+    - personal_sync_state:/sync-state
+  personal-sync:
+    image: freehire-personal-portable:rc2
+    platform: ${FHP_PLATFORM:?Run the installer first}
+    pull_policy: never
+    entrypoint:
+    - python3
+    - -u
+    - /manager/manager.py
+    restart: unless-stopped
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+      app:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://hire:${FHP_DB_PASSWORD:?Run the installer first}@db:5432/hire?sslmode=disable
+      JWT_SECRET: ${FHP_JWT_SECRET:?Run the installer first}
+      MEILI_MASTER_KEY: ${FHP_MEILI_KEY:?Run the installer first}
+      MEILI_URL: http://meilisearch:7700
+      REDIS_URL: redis://redis:6379/0
+      FRONTEND_ORIGIN: http://localhost:${FHP_WEB_PORT:?Run the installer first}
+      MANAGER_ALLOWED_HOSTS: localhost:${FHP_MANAGER_PORT:?Run the installer first},127.0.0.1:${FHP_MANAGER_PORT:?Run the installer first}
+    ports:
+    - 127.0.0.1:${FHP_MANAGER_PORT:?Run the installer first}:8091
+    volumes:
+    - personal_sync_state:/sync-state
+volumes:
+  pgdata: null
+  meilisearch_data: null
+  resume_data: null
+  personal_sync_state: null

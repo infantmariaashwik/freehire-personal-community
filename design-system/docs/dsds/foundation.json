@@ -1,0 +1,122 @@
+{
+  "$schema": "https://designsystemds.org/schema/foundation.json",
+  "entities": [
+    {
+      "id": "foundation.color",
+      "type": "foundation",
+      "category": "color",
+      "name": "Color",
+      "description": "Semantic color tokens — background, foreground, surfaces, brand family, destructive, border, input, ring.",
+      "source": {
+        "file": "../../tokens/color.tokens.json",
+        "path": ""
+      },
+      "tokens": [
+        "background",
+        "foreground",
+        "card",
+        "card-foreground",
+        "popover",
+        "popover-foreground",
+        "primary",
+        "primary-foreground",
+        "secondary",
+        "secondary-foreground",
+        "muted",
+        "muted-foreground",
+        "accent",
+        "accent-foreground",
+        "destructive",
+        "destructive-foreground",
+        "destructive-strong",
+        "border",
+        "input",
+        "ring",
+        "brand",
+        "brand-foreground",
+        "brand-strong",
+        "brand-muted",
+        "brand-ring",
+        "warning",
+        "warning-foreground",
+        "warning-strong",
+        "warning-muted",
+        "success",
+        "success-foreground",
+        "success-strong",
+        "success-muted",
+        "chart-1",
+        "chart-2",
+        "chart-3",
+        "chart-4",
+        "chart-5"
+      ]
+    },
+    {
+      "id": "foundation.typography",
+      "type": "foundation",
+      "category": "typography",
+      "name": "Typography",
+      "description": "Sans and mono font families.",
+      "source": {
+        "file": "../../tokens/typography.tokens.json",
+        "path": ""
+      },
+      "tokens": [
+        "font-sans",
+        "font-mono"
+      ]
+    },
+    {
+      "id": "foundation.radius",
+      "type": "foundation",
+      "category": "radius",
+      "name": "Radius",
+      "description": "Base radius (0.625rem) with sm/md/lg/xl derivations.",
+      "source": {
+        "file": "../../tokens/radius.tokens.json",
+        "path": ""
+      },
+      "tokens": [
+        "radius",
+        "radius-sm",
+        "radius-md",
+        "radius-lg",
+        "radius-xl"
+      ]
+    },
+    {
+      "id": "foundation.shadow",
+      "type": "foundation",
+      "category": "shadow",
+      "name": "Shadow",
+      "description": "One elevation step: lg (dialogs).",
+      "source": {
+        "file": "../../tokens/shadow.tokens.json",
+        "path": ""
+      },
+      "tokens": [
+        "shadow-lg"
+      ]
+    },
+    {
+      "id": "foundation.z-index",
+      "type": "foundation",
+      "category": "z-index",
+      "name": "Z-index",
+      "description": "6-step stacking scale: base, dropdown, sticky, modal, popover, toast.",
+      "source": {
+        "file": "../../tokens/z-index.tokens.json",
+        "path": ""
+      },
+      "tokens": [
+        "z-base",
+        "z-dropdown",
+        "z-sticky",
+        "z-modal",
+        "z-popover",
+        "z-toast"
+      ]
+    }
+  ]
+}

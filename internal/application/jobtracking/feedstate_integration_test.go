@@ -1,0 +1,99 @@
+//go:build integration
+
+// Integration test for the feed watermark and source queries.
+// Run with: go test -tags=integration ./internal/application/jobtracking/ -run FeedState
+package jobtracking_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/strelov1/freehire/internal/platform/db"
+	"github.com/strelov1/freehire/internal/platform/testdb"
+)
+
+func TestFeedState(t *testing.T) {
+	ctx := context.Background()
+	pool := testdb.Pool(t)
+	q := db.New(pool)
+	ts := func(tm time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: tm, Valid: true} }
+
+	userID := testdb.User(t, pool, "fs@example.test")
+	t0 := time.Now().Truncate(time.Second)
+	first, err := q.GetOrInitFeedSeen(ctx, db.GetOrInitFeedSeenParams{UserID: userID, Source: "profile", InitAt: ts(t0)})
+	if err != nil || !first.Time.Equal(t0) {
+		t.Fatalf("first read = %v, %v; want the init instant", first.Time, err)
+	}
+	again, err := q.GetOrInitFeedSeen(ctx, db.GetOrInitFeedSeenParams{UserID: userID, Source: "profile", InitAt: ts(t0.Add(time.Hour))})
+	if err != nil || !again.Time.Equal(t0) {
+		t.Fatalf("second read = %v, %v; the stored value must win", again.Time, err)
+	}
+	advance := func(at time.Time) {
+		t.Helper()
+		if err := q.AdvanceFeedSeen(ctx, db.AdvanceFeedSeenParams{UserID: userID, Source: "profile", At: ts(at)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	advance(t0.Add(time.Minute))
+	advance(t0.Add(-time.Minute)) // an older snapshot never moves it back
+	got, _ := q.GetOrInitFeedSeen(ctx, db.GetOrInitFeedSeenParams{UserID: userID, Source: "profile", InitAt: ts(t0)})
+	if !got.Time.Equal(t0.Add(time.Minute)) {
+		t.Fatalf("watermark = %v, want t0+1m", got.Time)
+	}
+}
+
+// TestFeedSource: no row is the profile, the chosen search survives a delete of the search
+// (no FK, so the feed can say "deleted"), and deleting the user removes the row.
+func TestFeedSource(t *testing.T) {
+	ctx := context.Background()
+	pool := testdb.Pool(t)
+	q := db.New(pool)
+
+	userID := testdb.User(t, pool, "fsrc@example.test")
+	if _, err := q.GetFeedSource(ctx, userID); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("no row: err = %v, want pgx.ErrNoRows", err)
+	}
+	if err := q.SetFeedSource(ctx, db.SetFeedSourceParams{UserID: userID, SavedSearchID: pgtype.Int8{Int64: 42, Valid: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := q.GetFeedSource(ctx, userID); err != nil || !got.Valid || got.Int64 != 42 {
+		t.Fatalf("source = %+v, %v; want 42", got, err)
+	}
+	if err := q.SetFeedSource(ctx, db.SetFeedSourceParams{UserID: userID}); err != nil { // back to profile
+		t.Fatal(err)
+	}
+	if got, err := q.GetFeedSource(ctx, userID); err != nil || got.Valid {
+		t.Fatalf("source = %+v, %v; want NULL", got, err)
+	}
+}
+
+// TestFeedSourceSurvivesDeletingTheSearch: the choice must outlive its saved search, so the
+// feed can answer "deleted" instead of silently reverting to the profile.
+func TestFeedSourceSurvivesDeletingTheSearch(t *testing.T) {
+	ctx := context.Background()
+	pool := testdb.Pool(t)
+	q := db.New(pool)
+
+	userID := testdb.User(t, pool, "fsdel@example.test")
+	row, err := q.CreateSavedSearch(ctx, db.CreateSavedSearchParams{UserID: userID, Name: "Go", Query: "q=go"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := q.SetFeedSource(ctx, db.SetFeedSourceParams{UserID: userID, SavedSearchID: pgtype.Int8{Int64: row.ID, Valid: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := q.DeleteSavedSearch(ctx, db.DeleteSavedSearchParams{ID: row.ID, UserID: userID}); err != nil || n != 1 {
+		t.Fatalf("delete = %d, %v", n, err)
+	}
+	if got, err := q.GetFeedSource(ctx, userID); err != nil || !got.Valid || got.Int64 != row.ID {
+		t.Fatalf("source after delete = %+v, %v; want the deleted id kept", got, err)
+	}
+	if _, err := q.GetSavedSearch(ctx, db.GetSavedSearchParams{ID: row.ID, UserID: userID}); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("search still readable: %v", err)
+	}
+}

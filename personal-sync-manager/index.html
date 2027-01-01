@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Personal Sync Manager</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/country-data.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><div class="mark" aria-hidden="true">↻</div><div><h1>Personal Sync</h1><p>FreeHire manager</p></div></div>
+    <a id="open-freehire" class="open-link" href="http://localhost:8090" target="_blank" rel="noopener noreferrer">Open FreeHire <span aria-hidden="true">↗</span></a>
+  </header>
+  <main>
+    <div id="banner" role="status" hidden></div>
+    <nav class="tabs" aria-label="Manager pages">
+      <button class="tab selected" data-page="dashboard">Dashboard</button>
+      <button class="tab" data-page="activity">Activity</button>
+      <button class="tab" data-page="settings">Settings</button>
+    </nav>
+    <section id="dashboard" class="page">
+      <div class="hero">
+        <div><h2>Job search dashboard</h2><p>Manage your personal searches and keep your local listings up to date.</p></div>
+        <button id="sync-all" class="primary">Sync all now</button>
+      </div>
+      <div class="stats">
+        <article class="stat"><span>Active searches</span><strong id="active-count">—</strong><small id="active-sub"></small></article>
+        <article class="stat"><span>Imported open jobs</span><strong id="local-count">—</strong><small id="local-sub">Awaiting database count</small></article>
+        <article class="stat"><span>Worker status</span><strong id="worker-status">Connecting…</strong><small id="worker-detail"></small></article>
+        <article class="stat"><span>Next search update</span><strong id="next-update">—</strong><small id="next-detail"></small></article>
+      </div>
+      <div class="layout">
+        <section class="panel searches-panel">
+          <div class="panel-heading"><div><h3>My searches</h3><p>Searches run in priority order when due.</p></div><button id="add-search" class="primary">+ Add search</button></div>
+          <div id="searches" class="search-list"></div>
+        </section>
+        <aside>
+          <section class="panel schedule-panel">
+            <h3>Update schedule</h3>
+            <label for="schedule-mode">Frequency mode</label>
+            <select id="schedule-mode"><option value="global">Same for all searches</option><option value="individual">Individual frequencies</option></select>
+            <div id="global-frequency-row">
+              <label for="global-frequency">Check for recent jobs</label>
+              <select id="global-frequency"></select>
+            </div>
+            <label for="full-frequency">Full reconciliation</label>
+            <select id="full-frequency"></select>
+            <p class="hint">A full search updates matching listings in place. It never resets your database.</p>
+            <button id="full-all" class="secondary wide">Reconcile all now</button>
+          </section>
+          <section class="panel verify-panel">
+            <h3>Job availability</h3>
+            <div id="verify-summary" class="minor">Not checked yet</div>
+            <p class="hint">Checks a limited batch of your imported open jobs. Only explicit closures are applied.</p>
+            <button id="verify-now" class="secondary wide">Check a batch now</button>
+          </section>
+          <section class="panel index-panel">
+            <h3>Search index</h3><div id="index-summary" class="minor">Not yet indexed</div><p class="hint">Routine updates use the incremental search index worker.</p>
+          </section>
+        </aside>
+      </div>
+      <section class="panel live-panel">
+        <div class="panel-heading"><h3>Current activity</h3><span id="queue-count" class="pill">Idle</span></div>
+        <div id="current-log" class="log"></div>
+      </section>
+    </section>
+    <section id="activity" class="page" hidden>
+      <div class="hero"><div><h2>Activity</h2><p>Recent imports, verification checks and index updates.</p></div></div>
+      <section class="panel"><div id="history" class="history"></div></section>
+    </section>
+    <section id="settings" class="page" hidden>
+      <div class="hero"><div><h2>Settings</h2><p>Fine-tune availability checks and manage your preferences.</p></div></div>
+      <section class="panel settings-panel">
+        <h3>Job availability checks</h3>
+        <label for="verify-frequency">Check interval</label><select id="verify-frequency"></select>
+        <label for="verify-batch">Maximum jobs per check</label><select id="verify-batch"><option value="10">10 jobs</option><option value="20">20 jobs</option><option value="50">50 jobs</option></select>
+        <p class="hint">Checks rotate through local open jobs. A missing or unreadable detail is not treated as a closure. If all search schedules are manual, availability checks are manual too.</p>
+      </section>
+      <section class="panel settings-panel">
+        <h3>Preferences</h3>
+        <p>Export searches and scheduling settings, not job data or application history.</p>
+        <div class="actions"><button id="export-settings" class="secondary">Export preferences</button><button id="import-settings" class="secondary">Import preferences</button><input id="import-file" type="file" accept=".json,application/json" hidden></div>
+      </section>
+      <section class="panel settings-panel"><h3>About this manager</h3><p class="hint">The FreeHire application and database run separately. This local manager uses FreeHire’s hosted API for your selected personal searches. Results are best-effort. The selected import limit applies to every run and never exceeds 10,000 results per query. No worldwide change feed is polled by this manager.</p><p class="hint">New or edited searches receive a full initial import. A search also reconciles after a gap of at least 24 hours, to cover the one-day incremental window. Manual-only searches never start automatically.</p></section>
+    </section>
+  </main>
+  <dialog id="editor">
+    <form id="search-form">
+      <div class="dialog-heading"><div><h2 id="editor-title">Add search</h2><p>Choose the jobs you want to find.</p></div><button id="cancel-top" type="button" class="icon" aria-label="Close editor">×</button></div>
+      <label for="job-keywords">Job title or keywords</label>
+      <input id="job-keywords" name="q" placeholder="e.g. AI Engineer">
+      <label for="location-mode">Search locations</label>
+      <select id="location-mode"><option value="countries">Countries</option><option value="cities">Specific cities</option><option value="combined">Combined locations (either)</option><option value="any">Anywhere</option></select>
+      <div id="country-field">
+        <label>Countries (select multiple)</label>
+        <input type="hidden" name="countries">
+        <div class="country-selection"><div id="selected-countries" class="chips"></div><button type="button" id="toggle-countries" class="secondary">+ Add countries</button></div>
+        <section id="country-picker" class="country-picker" hidden>
+          <label for="country-search">Find a country</label><input id="country-search" placeholder="Search countries or codes">
+          <div id="country-options" class="country-options"></div>
+          <button type="button" id="country-done" class="secondary wide">Done</button>
+        </section>
+      </div>
+      <div id="city-field"><label for="city-input">Cities (optional, comma-separated)</label><input id="city-input" name="cities" placeholder="Paris, Lyon"></div>
+      <p class="hint" id="location-hint">Multiple selected countries match any of them.</p>
+      <div class="fields">
+        <label>Jobs posted within<select name="posted_within_days" id="posting-age"><option value="7">Last 7 days</option><option value="14">Last 14 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="">Any date</option></select></label>
+        <label>Maximum jobs per import<select id="import-limit"><option value="500">500 jobs</option><option value="1000">1,000 jobs</option><option value="2500">2,500 jobs</option><option value="5000">5,000 jobs</option><option value="10000">10,000 jobs</option></select></label>
+      </div>
+      <details id="more-filters">
+        <summary>More filters · salary, category, experience, and more</summary>
+        <div class="fields">
+          <label class="span2">Job category<select name="category" id="category-filter"></select></label>
+          <label>Minimum salary<input name="salary_min" inputmode="numeric" placeholder="Any"></label>
+          <label>Maximum salary<input name="salary_max" inputmode="numeric" placeholder="Any"></label>
+          <label>Currency<select name="salary_currency" id="currency-filter"></select></label>
+          <label>Salary period<select name="salary_period" id="salary-period-filter"></select></label>
+          <label>Seniority<select name="seniority" id="seniority-filter"></select></label>
+          <label>Work arrangement<select name="work_mode" id="work-mode-filter"></select></label>
+          <label>Employment type<select name="employment_type" id="employment-filter"></select></label>
+          <label>Visa sponsorship<select name="visa_sponsorship"><option value="">Any</option><option value="true">Required</option><option value="false">Not offered</option></select></label>
+          <label>Minimum years of experience<input name="experience_years_min" inputmode="numeric"></label>
+          <label>Maximum years of experience<input name="experience_years_max" inputmode="numeric"></label>
+          <label class="check-line span2"><input name="experience_include_unspecified" type="checkbox" value="true">Include jobs with unstated experience</label>
+          <label class="span2">Skills (any, comma-separated)<input name="skills" placeholder="python,sql"></label>
+          <label>Industry<select name="domains" id="domains-filter"></select></label>
+          <label>Source type<select name="source_type" id="source-type-filter"></select></label>
+          <label class="span2">Job source<input name="source" placeholder="linkedin, indeed" list="sources"></label>
+          <label>Relocation<select name="relocation" id="relocation-filter"></select></label>
+          <label>Education<select name="education_level" id="education-filter"></select></label>
+          <label>English level<select name="english_level" id="english-filter"></select></label>
+          <label>Posting language<input name="posting_language" placeholder="en,fr"></label>
+          <label>Company type<select name="company_type" id="company-type-filter"></select></label>
+          <label>Company size<select name="company_size" id="company-size-filter"></select></label>
+          <label>Regions<input name="regions" placeholder="eu"></label>
+          <label>Metro areas<input name="metros"></label>
+          <label>First recorded within days<input name="open_within_days" inputmode="numeric"></label>
+          <label>Custom search name<input id="search-name" maxlength="100" placeholder="Optional"></label>
+        </div>
+        <p class="hint">Geography filters are combined with OR. A salary amount needs a currency and can be limited to a salary period. Skills and source names use FreeHire's API values.</p>
+      </details>
+      <datalist id="sources"><option value="linkedin"><option value="indeed"><option value="hellowork"><option value="wttj"><option value="greenhouse"><option value="lever"><option value="adzuna"></datalist>
+      <section class="estimate-panel" aria-live="polite">
+        <div class="panel-heading"><div><h3>Import preview</h3><p id="estimate-plan"></p></div><button type="button" id="estimate-draft" class="secondary">Estimate matches</button></div>
+        <strong id="draft-estimate-count">Estimate not run</strong>
+        <p id="draft-estimate-detail" class="hint">Preview uses a single API request.</p>
+        <div id="draft-warning" class="limit-callout" hidden><strong>More than 10,000 matches</strong><p>Each query can read at most 10,000 results. Narrow by salary, category, experience, location, or posting date, or create separate focused searches for different roles, locations or other genuine preferences. You can also keep this search and import only the selected number of results.</p></div>
+      </section>
+      <p id="editor-error" class="editor-error" role="alert" hidden></p>
+      <div class="dialog-footer"><button id="remove-search" type="button" class="danger" hidden>Remove search</button><div class="spacer"></div><button id="cancel-editor" type="button" class="secondary">Cancel</button><button id="save-paused" type="button" class="secondary">Save paused</button><button id="save-search" type="submit" class="primary" disabled>Save search</button></div>
+    </form>
+  </dialog>
+  <footer>Local-only dashboard · No AI required · Settings are saved in your Docker volume.</footer>
+</body>
+</html>

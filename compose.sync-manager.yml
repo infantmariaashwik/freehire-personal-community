@@ -1,0 +1,9 @@
+# Add this as the final Compose file, after compose.personal-sync.yml.
+# Uses the already-built, tested image and the existing named state volume.
+services:
+  personal-sync:
+    entrypoint: ["python3", "-u", "/manager/manager.py"]
+    ports:
+      - "127.0.0.1:8091:8091"
+    volumes:
+      - ./personal-sync-manager:/manager:ro

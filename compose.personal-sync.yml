@@ -1,0 +1,32 @@
+services:
+  app:
+    image: freehire-personal:local
+
+  personal-sync:
+    image: freehire-personal:local
+    pull_policy: never
+    entrypoint: ["python3", "-u", "/app/freehire-personal-sync.py"]
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_started
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgres://hire:hire@db:5432/hire?sslmode=disable"
+      REDIS_URL: "redis://redis:6379/0"
+      MEILI_URL: "http://meilisearch:7700"
+      MEILI_MASTER_KEY: "${MEILI_MASTER_KEY:-dev-insecure-meili-key}"
+      JWT_SECRET: "${JWT_SECRET:-dev-insecure-secret-change-me-0123456789}"
+      FRONTEND_ORIGIN: "${FRONTEND_ORIGIN:-http://localhost:8090}"
+      FREEHIRE_SYNC_INTERVAL_MINUTES: "${FREEHIRE_SYNC_INTERVAL_MINUTES:-15}"
+      FREEHIRE_FULL_RECONCILE_HOURS: "${FREEHIRE_FULL_RECONCILE_HOURS:-168}"
+    volumes:
+      - ./freehire-searches.json:/config/freehire-searches.json:ro
+      - ./freehire-sync-state.json:/config/initial-state.json:ro
+      - personal_sync_state:/sync-state
+
+volumes:
+  personal_sync_state:

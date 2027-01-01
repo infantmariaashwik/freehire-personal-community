@@ -1,0 +1,53 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+
+	"github.com/strelov1/freehire/internal/ingest/sources"
+)
+
+// dvinciProber validates a d.vinci board (a careers HOST: <tenant>.dvinci-hr.com,
+// <tenant>.dvinci-easy.com, or an employer's own domain) by counting the publications in
+// /jobPublication/list.json.
+// The name is the first publication's employer; a group site files vacancies under several, and
+// the seed's name stands when the list names none.
+type dvinciProber struct{}
+
+func (dvinciProber) probe(ctx context.Context, c httpClient, board string) (string, int, error) {
+	board = strings.ToLower(strings.TrimSpace(board))
+	if !sources.DvinciBoard.MatchString(board) {
+		return "", 0, nil
+	}
+	var doc *[]struct {
+		JobOpening *struct {
+			Company *struct {
+				Name string `json:"name"`
+			} `json:"company"`
+		} `json:"jobOpening"`
+	}
+	if err := c.GetJSON(ctx, "https://"+board+"/jobPublication/list.json", &doc); err != nil {
+		// No tenant at that host answers 404. Anything else (a refusal, a non-d.vinci host serving
+		// HTML) is surfaced, not read as an absent board.
+		var se *sources.StatusError
+		if errors.As(err, &se) && se.Code == http.StatusNotFound {
+			return "", 0, nil
+		}
+		return "", 0, err
+	}
+	if doc == nil {
+		return "", 0, fmt.Errorf("dvinci probe: %s: no publication list", board)
+	}
+	name := ""
+	for _, p := range *doc {
+		if p.JobOpening != nil && p.JobOpening.Company != nil {
+			if name = strings.TrimSpace(p.JobOpening.Company.Name); name != "" {
+				break
+			}
+		}
+	}
+	return name, len(*doc), nil
+}
