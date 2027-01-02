@@ -1,4 +1,4 @@
-# FreeHire Personal — portable installation (RC2)
+# FreeHire Personal — portable installation (RC2.1)
 
 **Start here.** This is a private, source-based release candidate for personal
 job searches. It bundles the original open-source FreeHire application and the
@@ -66,7 +66,7 @@ the database and internal services, registers the personal board, enables
 incremental visibility updates, prepares the search index and launches the
 manager. The first build can take several minutes; do not close Docker.
 
-**Release candidate:** a fresh RC1 installation was tested on an Apple Silicon Mac (native arm64, after a macOS chmod fix). RC2 includes that fix and improved preflight checks, but the new bootstrap and RC2 Docker build have not been tested end to end. Intel Mac, Windows and Linux remain unverified. If a native image fails to build on Apple Silicon,
+**Release candidate:** a fresh RC1 installation was tested on an Apple Silicon Mac (native arm64, after a macOS chmod fix). The publicly distributed RC2.1 installer has since passed a fresh Apple Silicon M1 installation and job import test. Intel Mac, Windows and Linux remain unverified. If a native image fails to build on Apple Silicon,
 send the error. A new, empty installation can explicitly choose
 `--platform linux/amd64` (PowerShell: `-Platform linux/amd64`) when Docker
 supports emulation. Do not change platform against existing database volumes;

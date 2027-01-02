@@ -51,7 +51,7 @@ job data, CVs, searches or credentials. The upstream MIT license remains.
 
 | Platform or feature | Status |
 |---|---|
-| Apple Silicon Mac, native ARM64 | Fresh RC1 core passed after chmod fix; RC2 live bootstrap/build not exercised |
+| Apple Silicon Mac, native ARM64 | RC2.1 fresh installation and job import passed |
 | Intel Mac, AMD64 | Installer designed for native build, logic mocked; real machine untested |
 | Windows 10/11 Docker Desktop (Linux containers) | PowerShell installer provided and reviewed; not run |
 | Linux AMD64/ARM64 | Bash installer designed and mocked; real machine untested |
@@ -75,3 +75,12 @@ must independently install and run their personal search; code alone is shared.
 
 The homepage can show upstream's promotional global job count, not the local
 database total. Use the manager and local search results for actual counts.
+
+
+## RC2.1 validation — 2 January 2027
+
+- Fresh Apple Silicon M1 installation completed successfully.
+- All required Docker services initialized.
+- Personal Sync Manager and FreeHire started without manual fixes.
+- A new search successfully imported and indexed 57 jobs.
+- Windows, Intel Mac and Linux remain preview platforms.

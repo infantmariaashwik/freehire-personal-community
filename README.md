@@ -1,24 +1,64 @@
-# FreeHire Personal — community setup
+# Personal Sync Manager for FreeHire
 
-An independent, open-source personal installation of [FreeHire](https://github.com/strelov1/freehire), with a separate browser-based **Personal Sync Manager**. It is not the official hosted FreeHire service.
+A free, independent community project that makes
+self-hosting FreeHire easier, more accessible and more
+practical for personal job searching.
+
+## My contribution
+
+Built on the existing open-source FreeHire platform,
+this project introduces:
+
+- A browser-based Personal Sync Manager.
+- Multiple customizable job searches.
+- Automatic, configurable synchronization schedules.
+- Search priorities and manual synchronization.
+- Incremental imports and search indexing.
+- A portable installation setup.
+- A beginner-friendly, illustrated installation guide.
+
+The objective is to help job seekers benefit from
+self-hosted technology without requiring a technical
+background or a platform subscription.
 
 ## Get started
 
-**[Beginner-friendly setup guide](https://tutorial.infantmariaashwik.com/setup-freehire/)**
+[Free step-by-step installation guide](https://tutorial.infantmariaashwik.com/setup-freehire/)
 
-You do not need a GitHub account. Follow the guide, or download this repository as a ZIP and follow [the portable installation instructions](README-PORTABLE.md). Use the portable installer, rather than the upstream production deployment files.
+No GitHub account or programming experience is required
+to follow the guide.
 
-- Choose your own job keywords, countries/cities, salary and other filters.
-- Choose one update schedule or individual frequencies, including manual-only.
-- Import within the selected limit; routine updates do not reset your database.
-- Browse your local listings and optionally connect an AI assistant.
+## Compatibility
 
-The source is public; your account, job database, CVs, and preferences are stored in your own local installation and are not uploaded to this repository. Requests to the upstream hosted API and optional AI providers still use their respective services. Keep your local secrets and backups private.
+RC2.1 installation and job importing have been
+successfully tested on an Apple Silicon Mac (M1).
 
-## Compatibility and status
+Claude Desktop and Claude Code via VS Code have also
+been tested on M1.
 
-RC2 preview. The previous RC1 portable stack was tested on Apple Silicon Mac with real job imports, incremental indexing, persistence and Claude Desktop/Claude Code. RC2 has additional installer fixes and offline validation; Windows, Intel Mac, Linux and a full RC2 clean install are not yet independently verified. See [the test report](TEST-REPORT.md). No guarantee of job coverage or continued availability.
+Windows, Intel Mac and Linux support is available in preview.
 
-## Attribution and use
+## Privacy and usage
 
-This independent community setup retains the original [MIT license](LICENSE). Based on upstream commit `419eb961ff8a874ae0e2bbae03335e9831080bb0`. See [the original project README](README-UPSTREAM.md). The hosted API is subject to separate [usage terms](https://freehire.me/terms). This project distributes code only and is for individual personal, non-commercial use; it does not redistribute job listings or provide a shared service. Respect rate limits and do not mirror the catalogue. External AI services and Docker may have their own licensing/usage costs.
+Your local job database, CVs, account and preferences
+remain in your own installation. Requests to external
+APIs and optional AI providers use their respective services.
+
+This project is intended for individual, non-commercial
+use. Optional AI services may have their own usage costs.
+
+Please respect the [FreeHire hosted API terms](https://freehire.me/terms)
+and rate limits.
+
+## Credits
+
+The original FreeHire platform was created by
+[strelov1 and its contributors](https://github.com/strelov1/freehire).
+
+This repository is an independent community adaptation,
+not the official FreeHire project.
+
+The original MIT license is preserved.
+
+[Original FreeHire README](README-UPSTREAM.md) |
+[MIT License](LICENSE)
